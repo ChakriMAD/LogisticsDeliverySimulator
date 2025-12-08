@@ -6,27 +6,32 @@ import Model.Vehicle;
 import Model.VehicleStatus;
 
 import java.util.HashMap;
-import java.util.Map;
+
 
 public class FleetManager {
 
-    private Map<String, Vehicle> vehicles;
+    private HashMap<String, Vehicle> vehicles;
 
     public FleetManager() {
         vehicles = new HashMap<>();
     }
 
-    // Add a vehicle to the system
-    public void addVehicle(Vehicle vehicle) {
-        vehicles.put(vehicle.getId(), vehicle);
+    // Add Vehicle
+    public void addVehicle(Vehicle v) {
+        vehicles.put(v.getId(), v);
     }
 
-    // Get a vehicle by ID
+    // Get Vehicle by ID
     public Vehicle getVehicleById(String id) {
         return vehicles.get(id);
     }
+    // Get a vehicle by its ID
+    public Vehicle getVehicle(String id) {
+        return vehicles.get(id);
+    }
 
-    // Get the next available (IDLE) vehicle
+
+    // Find available (IDLE) vehicle
     public Vehicle getAvailableVehicle() {
         for (Vehicle v : vehicles.values()) {
             if (v.getStatus() == VehicleStatus.IDLE) {
@@ -36,7 +41,7 @@ public class FleetManager {
         return null; // no available vehicle
     }
 
-    // Mark vehicle as busy
+    // Mark vehicle (MOVING)
     public void setVehicleBusy(String id) {
         Vehicle v = vehicles.get(id);
         if (v != null) {
@@ -44,7 +49,7 @@ public class FleetManager {
         }
     }
 
-    // Mark vehicle as idle
+    // Mark vehicle (IDLE)
     public void setVehicleIdle(String id) {
         Vehicle v = vehicles.get(id);
         if (v != null) {
@@ -52,14 +57,29 @@ public class FleetManager {
         }
     }
 
-    // Print all vehicles (optional but useful)
+
+//Display all Vehicles
     public void displayAllVehicles() {
         for (Vehicle v : vehicles.values()) {
             v.displayInfo();
         }
     }
+
+
+    //Return all the Vehicles
     public Collection<Vehicle> getAllVehicles() {
         return vehicles.values();
     }
+    public void printFleetStatus() {
+        System.out.println("\n--- Fleet Status ---");
+        for (Vehicle v : vehicles.values()) {
+            v.displayInfo();
+        }
+    }
+
+
+
+
+
 
 }

@@ -7,7 +7,7 @@ public class Depot extends Location {
         super(id, name, LocationType.DEPOT);
     }
 
-    // Polymorphic display method
+    //display method
     @Override
     public void displayInfo() {
         System.out.println("===== Depot Information =====");

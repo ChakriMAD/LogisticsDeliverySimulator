@@ -1,46 +1,58 @@
 package Algorithms;
 
+import Model.DeliveryRequest;
+import Model.Vehicle;
+
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 
 public class CustomSort {
 
-    // Generic Merge Sort
-    public static <T> void mergeSort(List<T> list, Comparator<T> comparator) {
-        if (list.size() <= 1) return;
+    // ========================= REQUEST SORTING =========================
 
-        int mid = list.size() / 2;
-        List<T> left = list.subList(0, mid);
-        List<T> right = list.subList(mid, list.size());
-
-        mergeSort(left, comparator);
-        mergeSort(right, comparator);
-
-        merge(list, left, right, comparator);
+    // By deadline (earliest first)
+    public static List<DeliveryRequest> sortRequestsByDeadline(List<DeliveryRequest> requests) {
+        List<DeliveryRequest> sorted = new ArrayList<>(requests);
+        sorted.sort(Comparator.comparing(DeliveryRequest::getDeadline));
+        return sorted;
     }
 
-    private static <T> void merge(List<T> result,
-                                  List<T> left,
-                                  List<T> right,
-                                  Comparator<T> comparator) {
+    // By distance (shortest first) – uses precomputedDistance
+    public static List<DeliveryRequest> sortRequestsByDistance(List<DeliveryRequest> requests) {
+        List<DeliveryRequest> sorted = new ArrayList<>(requests);
+        sorted.sort(Comparator.comparingDouble(DeliveryRequest::getPrecomputedDistance));
+        return sorted;
+    }
 
-        int i = 0, j = 0, k = 0;
+    // By quantity (smallest first – change to reversed() if you want largest first)
+    public static List<DeliveryRequest> sortRequestsByQuantity(List<DeliveryRequest> requests) {
+        List<DeliveryRequest> sorted = new ArrayList<>(requests);
+        sorted.sort(Comparator.comparingInt(DeliveryRequest::getQuantity));
+        return sorted;
+    }
 
-        while (i < left.size() && j < right.size()) {
-            if (comparator.compare(left.get(i), right.get(j)) <= 0) {
-                result.set(k++, left.get(i++));
-            } else {
-                result.set(k++, right.get(j++));
-            }
-        }
+    // ========================= VEHICLE SORTING =========================
 
-        while (i < left.size()) {
-            result.set(k++, left.get(i++));
-        }
+    // By speed (fastest first)
+    public static List<Vehicle> sortVehiclesBySpeed(Collection<Vehicle> vehicles) {
+        List<Vehicle> sorted = new ArrayList<>(vehicles);
+        sorted.sort(Comparator.comparingInt(Vehicle::getSpeed).reversed());
+        return sorted;
+    }
 
-        while (j < right.size()) {
-            result.set(k++, right.get(j++));
-        }
+    // By capacity (largest capacity first)
+    public static List<Vehicle> sortVehiclesByCapacity(Collection<Vehicle> vehicles) {
+        List<Vehicle> sorted = new ArrayList<>(vehicles);
+        sorted.sort(Comparator.comparingInt(Vehicle::getCapacity).reversed());
+        return sorted;
+    }
+
+    // By number of completed deliveries (most deliveries first)
+    public static List<Vehicle> sortVehiclesByDeliveryCount(Collection<Vehicle> vehicles) {
+        List<Vehicle> sorted = new ArrayList<>(vehicles);
+        sorted.sort(Comparator.comparingInt(Vehicle::getDeliveriesCompleted).reversed());
+        return sorted;
     }
 }
-

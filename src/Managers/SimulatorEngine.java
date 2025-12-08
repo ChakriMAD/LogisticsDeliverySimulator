@@ -1,128 +1,198 @@
 package Managers;
 
-import Model.Vehicle;
-import Model.VehicleStatus;
-import Model.DeliveryRequest;
-import Managers.FleetManager;
-import Managers.Scheduler;
+import Algorithms.Graph;
+import CustomExceptions.InsufficientInventoryException;
+import Model.*;
+
+import java.util.HashMap;
+import java.util.List;
 
 public class SimulatorEngine {
 
-    private FleetManager fleetManager;
-    private Scheduler scheduler;
+    private final FleetManager fleetManager;
+    private final Scheduler scheduler;
+    private final Graph graph;
+    private final HashMap<String, Location> locations;
 
     private boolean isRunning;
     private boolean isPaused;
     private int tick;
-    private int tickSpeed; // ticks per second
+    private int tickSpeed;
 
-    public SimulatorEngine(FleetManager fleetManager, Scheduler scheduler) {
+    public SimulatorEngine(FleetManager fleetManager,
+                           Scheduler scheduler,
+                           Graph graph,
+                           HashMap<String, Location> locations) {
+
         this.fleetManager = fleetManager;
         this.scheduler = scheduler;
+        this.graph = graph;
+        this.locations = locations;
 
         this.isRunning = false;
         this.isPaused = false;
         this.tick = 0;
-        this.tickSpeed = 1; // default 1 tick per second
+        this.tickSpeed = 1;
     }
 
-    // Start simulation
+
+    // SIMULATION CONTROL
+
     public void start() {
         isRunning = true;
         isPaused = false;
-        System.out.println("Simulation started...");
+        tick = 0;
+        System.out.println("Simulation started.");
     }
 
-    // Pause simulation
     public void pause() {
-        isPaused = true;
-        System.out.println("Simulation paused.");
+        if (isRunning) {
+            isPaused = true;
+            System.out.println("Simulation paused.");
+        }
     }
 
-    // Resume simulation
     public void resume() {
-        isPaused = false;
-        System.out.println("Simulation resumed.");
+        if (isRunning) {
+            isPaused = false;
+            System.out.println("Simulation resumed.");
+        }
     }
 
-    // Stop simulation completely
     public void stop() {
         isRunning = false;
+        isPaused = false;
         System.out.println("Simulation stopped.");
     }
 
-    // Manually execute 1 tick
-    public void step() {
-        if (!isPaused && isRunning) {
-            runTick();
-        }
-    }
-
-    // Set tick speed (ticks per second)
     public void setSpeed(int speed) {
-        this.tickSpeed = speed;
-        System.out.println("Tick speed set to " + speed + " ticks/sec");
+        tickSpeed = speed;
+        System.out.println("Tick speed set to " + speed);
     }
 
-    // One tick of simulation
-    private void runTick() {
+    public   int getCurrentTick() {
+        return getCurrentTick();
+    }
+
+
+    // MAIN SIMULATION LOOP (1 TICK)
+
+    public void step() {
+        if (!isRunning || isPaused) return;
+
         tick++;
-        System.out.println("\n>>> Tick " + tick + " <<<");
+        System.out.println("\n>>> TICK " + tick + " <<<");
 
-        // 1. Assign requests to available vehicles
         assignRequestsToVehicles();
-
-        // 2. Move all vehicles
-        updateVehicleMovement();
-
-        // 3. Check for completed deliveries
-        checkDeliveries();
-
-        // future: log events, update distances, handle scenario-run commands
+        moveVehiclesAlongPaths();
     }
+
+
+    // ASSIGN REQUESTS TO IDLE VEHICLES
 
     private void assignRequestsToVehicles() {
         for (Vehicle v : fleetManager.getAllVehicles()) {
-            if (v.getStatus() == VehicleStatus.IDLE) {
-                DeliveryRequest assigned = scheduler.assignNextRequest(v);
-                if (assigned != null) {
-                    System.out.println("Assigned Request " + assigned.getRequestId()
-                            + " to Vehicle " + v.getId());
+
+            if (v.getStatus() != VehicleStatus.IDLE)
+                continue;
+
+            try {
+                DeliveryRequest req = scheduler.assignNextRequest(v, locations);
+
+                if (req != null) {
+                    System.out.println("Assigned request " + req.getRequestId()
+                            + " → Vehicle " + v.getId());
+
+                    prepareRoute(v, req);
                 }
             }
-        }
-    }
-
-    private void updateVehicleMovement() {
-        // Placeholder logic - real movement handled later when Graph is ready
-        for (Vehicle v : fleetManager.getAllVehicles()) {
-            if (v.getStatus() == VehicleStatus.MOVING) {
-                System.out.println("Vehicle " + v.getId() + " is moving...");
+            catch (InsufficientInventoryException e) {
+                System.out.println("Assignment failed: " + e.getMessage());
             }
         }
     }
 
-    private void checkDeliveries() {
-        // Placeholder - real logic added after Graph + distances
+    // Build the movement path for the vehicle
+    private void prepareRoute(Vehicle v, DeliveryRequest req) {
+
+        List<String> path = graph.dijkstra(v.getCurrentNodeId(), req.getDestinationNodeId());
+
+        if (path == null || path.size() < 2) {
+            System.out.println("No route found for vehicle " + v.getId());
+            req.setStatus(RequestStatus.CANCELLED);
+            v.setStatus(VehicleStatus.IDLE);
+            return;
+        }
+
+        v.setPath(path);
+        v.setTargetNodeId(req.getDestinationNodeId());
+
+        // initial edge distance
+        double firstDist = getDistance(path.get(0), path.get(1));
+        v.setRemainingDistance(firstDist);
+
+        System.out.println("Vehicle " + v.getId() + " path: " + path);
+    }
+
+
+    // MOVE VEHICLES ALONG THEIR PATHS
+
+    private void moveVehiclesAlongPaths() {
+
         for (Vehicle v : fleetManager.getAllVehicles()) {
-            if (v.getStatus() == VehicleStatus.MOVING) {
-                // fake immediate completion for now
-                v.completeDelivery();
-                System.out.println("Vehicle " + v.getId() + " completed a delivery.");
+
+            if (v.getStatus() != VehicleStatus.MOVING)
+                continue;
+
+            double remaining = v.getRemainingDistance() - v.getSpeed();
+
+            while (remaining <= 0) {
+
+                List<String> path = v.getPath();
+                int index = v.getPathIndex();
+
+                // move to next node
+                String newNode = path.get(index + 1);
+                v.updateCurrentNode(newNode);
+                v.advancePathIndex();
+
+                // reached destination?
+                if (v.getPathIndex() >= path.size() - 1) {
+                    v.completeDelivery();
+                    System.out.println("Vehicle " + v.getId() + " completed delivery.");
+                    return;
+                }
+
+                // continue to next edge
+                String from = path.get(v.getPathIndex());
+                String to = path.get(v.getPathIndex() + 1);
+
+                double nextDist = getDistance(from, to);
+                remaining += nextDist;
             }
+
+            v.setRemainingDistance(remaining);
+            System.out.println("Vehicle " + v.getId()
+                    + " moving → remaining distance: " + remaining);
         }
     }
 
-    // For tracking state
-    public boolean isRunning() {
-        return isRunning;
+    public FleetManager getFleetManager() {
+        return fleetManager;
     }
 
-    public boolean isPaused() {
-        return isPaused;
+    public Scheduler getScheduler() {
+        return scheduler;
     }
 
-    public int getCurrentTick() {
-        return tick;
+
+    // HELPER METHODS
+
+    private double getDistance(String from, String to) {
+        for (Graph.Edge e : graph.getNeighbors(from)) {
+            if (e.getTargetNode().equals(to))
+                return e.getDistance();
+        }
+        return 0;
     }
 }

@@ -1,6 +1,6 @@
 package Model;
 
-abstract class Location {
+public abstract class Location {
 
     //Class Attributes
     private String id;
